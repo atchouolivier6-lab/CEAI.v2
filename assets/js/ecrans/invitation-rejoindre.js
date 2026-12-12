@@ -10,6 +10,7 @@ import { supabase } from "../supabase-client.js";
 import { idProfilCourant } from "../mon-profil.js";
 import { notifier } from "../notifier.js";
 import { carteOuverture, formaterMontant, echapper } from "./composants-tableau.js";
+import { confirmer } from "../dialogues.js";
 
 function naviguer(route) {
   window.dispatchEvent(new CustomEvent("ceai:naviguer", { detail: route }));
@@ -154,7 +155,7 @@ function afficher(conteneur, invitation) {
   document.getElementById("bouton-suite")?.addEventListener("click", () => naviguer(invitation.routeSuite));
 
   document.getElementById("bouton-rejoindre")?.addEventListener("click", async (evenement) => {
-    if (!window.confirm(invitation.confirmation)) return;
+    if (!await confirmer(invitation.confirmation)) return;
 
     const bouton = evenement.currentTarget;
     const erreur = document.getElementById("erreur-invitation");
