@@ -3,6 +3,7 @@
 // =========================================================
 import { supabase } from "../supabase-client.js";
 import { idProfilCourant } from "../mon-profil.js";
+import { confirmer } from "../dialogues.js";
 
 let canalMessagerie = null;
 let enregistreurAudio = null;
@@ -215,7 +216,7 @@ async function ouvrirConversation(conteneur, contact, moiId) {
 
     filMessages.querySelectorAll(".bouton-supprimer-message").forEach((bouton) => {
       bouton.addEventListener("click", async () => {
-        if (!window.confirm("Supprimer ce message ?")) return;
+        if (!await confirmer("Supprimer ce message ?")) return;
         await supabase.from("messages").delete().eq("id", bouton.dataset.id);
         chargerFil();
       });
@@ -352,4 +353,4 @@ async function ouvrirConversation(conteneur, contact, moiId) {
       enregistreurAudio.stop();
     }
   }
-}
+      }
