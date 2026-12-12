@@ -18,6 +18,7 @@ import {
   formaterMontant,
 } from "./composants-tableau.js";
 import { confirmer, alerter } from "../dialogues.js";
+import { carteEnAttente, verrouillerBouton, estDoublon, messageDeclare } from "../versement-garde.js";
 
 // Session à présélectionner quand on touche une carte déjà adhérée
 let sessionPreselectionnee = null;
@@ -215,6 +216,14 @@ export async function ecranCotisationVerser(conteneur) {
     return;
   }
 
+  // Versements déjà déclarés et en attente de validation (un seul à la fois par session)
+  const { data: enAttente } = await supabase
+    .from("cotisation_versements")
+    .select("session_id, montant, date_versement")
+    .eq("membre_id", moiId)
+    .eq("statut", "en_attente");
+  const attenteParSession = new Map((enAttente || []).map((v) => [v.session_id, v]));
+
   const sessionInitiale = sessionsAdherees.find((s) => s.id === sessionPreselectionnee) || sessionsAdherees[0];
   sessionPreselectionnee = null;
 
@@ -238,6 +247,7 @@ export async function ecranCotisationVerser(conteneur) {
     <hr class="trait-or" />
     <p class="intro-ouvertures">${sessionsAdherees.length > 1 ? "Choisissez la session concernée par votre versement." : "Session concernée par votre versement :"}</p>
     <div class="grille-ouvertures">${cartes}</div>
+    <div id="zone-attente"></div>
     <form id="formulaire-versement" class="carte" style="display:flex; flex-direction:column; gap:16px">
       <input type="hidden" name="session_id" id="champ-session-versement" value="${sessionInitiale.id}" />
       <label class="champ">
@@ -257,6 +267,24 @@ export async function ecranCotisationVerser(conteneur) {
 
   const formulaire = document.getElementById("formulaire-versement");
   const avisRetard = document.getElementById("avis-retard");
+  const zoneAttente = document.getElementById("zone-attente");
+
+  // Si un versement attend déjà sa validation pour la session choisie : on affiche cette carte à la place du formulaire
+  function appliquerGarde() {
+    const id = document.getElementById("champ-session-versement").value;
+    const attente = attenteParSession.get(id);
+    const session = sessionsAdherees.find((s) => s.id === id);
+    zoneAttente.innerHTML = attente
+      ? carteEnAttente({
+          montant: formaterMontant(attente.montant),
+          date: formaterJour(attente.date_versement),
+          lieu: `la session « ${session?.nom || ""} »`,
+        })
+      : "";
+    // le style du formulaire fixe display:flex : on le masque explicitement
+    formulaire.hidden = Boolean(attente);
+    formulaire.style.display = attente ? "none" : "flex";
+  }
 
   // Pénalité de retard si la date du versement dépasse la date limite de la session choisie
   function calculerPenalite() {
@@ -276,6 +304,7 @@ export async function ecranCotisationVerser(conteneur) {
   formulaire.elements.date_versement.addEventListener("input", calculerPenalite);
   formulaire.elements.montant.addEventListener("input", calculerPenalite);
   calculerPenalite();
+  appliquerGarde();
 
   activerCartesOuverture(conteneur, "data-choisir-session", (sessionId, carte) => {
     conteneur.querySelectorAll("[data-choisir-session]").forEach((c) => c.classList.remove("selectionnee"));
@@ -284,6 +313,7 @@ export async function ecranCotisationVerser(conteneur) {
     const session = sessionsAdherees.find((s) => s.id === sessionId);
     document.getElementById("champ-montant-cotisation").value = session?.montant_indicatif || "";
     calculerPenalite();
+    appliquerGarde();
   });
 
   document.getElementById("formulaire-versement").addEventListener("submit", async (evenement) => {
@@ -293,6 +323,12 @@ export async function ecranCotisationVerser(conteneur) {
     const succes = document.getElementById("succes-versement");
     erreur.hidden = true;
     succes.hidden = true;
+
+    // Un seul versement en attente à la fois ; et un seul envoi même si on touche le bouton plusieurs fois
+    if (attenteParSession.has(donnees.get("session_id"))) return appliquerGarde();
+    const bouton = formulaire.querySelector('button[type="submit"]');
+    if (bouton.disabled) return;
+    const deverrouiller = verrouillerBouton(bouton);
 
     const penalite = calculerPenalite();
     const montantTotal = Number(donnees.get("montant")) + penalite;
@@ -305,6 +341,11 @@ export async function ecranCotisationVerser(conteneur) {
       date_versement: donnees.get("date_versement"),
     });
 
+    deverrouiller();
+    if (estDoublon(error)) {
+      ecranCotisationVerser(conteneur); // un versement est déjà en attente : l'écran se met à jour
+      return;
+    }
     if (error) {
       erreur.textContent = "La déclaration a échoué, réessayez.";
       erreur.hidden = false;
@@ -315,12 +356,12 @@ export async function ecranCotisationVerser(conteneur) {
     const sessionIdChoisie = donnees.get("session_id");
     evenement.target.reset();
     document.getElementById("champ-session-versement").value = sessionIdChoisie;
-    succes.textContent =
-      penalite > 0
-        ? `Versement déclaré (dont ${formaterMontant(penalite)} de pénalité de retard), en attente de validation par un admin.`
-        : "Versement déclaré, en attente de validation par un admin.";
-    succes.hidden = false;
-    calculerPenalite();
+    attenteParSession.set(sessionIdChoisie, { montant: montantTotal, date_versement: donnees.get("date_versement") });
+    appliquerGarde();
+    zoneAttente.scrollIntoView({ behavior: "smooth", block: "center" });
     notifier(`Un versement de cotisation a été déclaré (${montantDeclare} FCFA).`);
+    messageDeclare({
+      montant: formaterMontant(montantDeclare) + (penalite > 0 ? ` (dont ${formaterMontant(penalite)} de pénalité de retard)` : ""),
+    });
   });
-  }
+    }
