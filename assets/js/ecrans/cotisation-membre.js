@@ -17,6 +17,7 @@ import {
   echapper,
   formaterMontant,
 } from "./composants-tableau.js";
+import { confirmer, alerter } from "../dialogues.js";
 
 // Session à présélectionner quand on touche une carte déjà adhérée
 let sessionPreselectionnee = null;
@@ -120,7 +121,7 @@ export async function ecranCotisationAdherer(conteneur) {
       return;
     }
 
-    if (!window.confirm(`Confirmer votre adhésion à la session "${session.nom}" ?`)) return;
+    if (!await confirmer(`Confirmer votre adhésion à la session "${session.nom}" ?`)) return;
 
     const { error } = await supabase.from("cotisation_adhesions").insert({
       membre_id: moiId,
@@ -128,7 +129,7 @@ export async function ecranCotisationAdherer(conteneur) {
     });
 
     if (error) {
-      alert("Erreur : " + error.message);
+      alerter("Erreur : " + error.message);
       return;
     }
 
@@ -191,7 +192,7 @@ export async function ecranCotisationSuivi(conteneur) {
 
   conteneur.querySelectorAll("[data-supprimer-versement]").forEach((bouton) => {
     bouton.addEventListener("click", async () => {
-      if (!window.confirm("Supprimer ce versement ?")) return;
+      if (!await confirmer("Supprimer ce versement ?")) return;
       await supabase.from("cotisation_versements").delete().eq("id", bouton.dataset.supprimerVersement);
       ecranCotisationSuivi(conteneur);
     });
@@ -322,4 +323,4 @@ export async function ecranCotisationVerser(conteneur) {
     calculerPenalite();
     notifier(`Un versement de cotisation a été déclaré (${montantDeclare} FCFA).`);
   });
-}
+  }
