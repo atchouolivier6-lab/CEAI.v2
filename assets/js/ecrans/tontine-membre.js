@@ -16,6 +16,7 @@ import {
   echapper,
   formaterMontant,
 } from "./composants-tableau.js";
+import { confirmer, alerter } from "../dialogues.js";
 
 // Cycle à présélectionner quand on touche une carte déjà rejointe
 let cyclePreselectionne = null;
@@ -128,7 +129,7 @@ export async function ecranTontineRejoindre(conteneur) {
     const avertissement = cycle.tirage_effectue_le
       ? `\n\nLe tirage au sort a déjà eu lieu : vous serez placé à la fin de l'ordre de passage.`
       : "";
-    if (!window.confirm(`Confirmer votre participation au cycle "${cycle.nom}" ?${avertissement}`)) return;
+    if (!await confirmer(`Confirmer votre participation au cycle "${cycle.nom}" ?${avertissement}`)) return;
 
     const { count } = await supabase
       .from("tontine_participants")
@@ -142,7 +143,7 @@ export async function ecranTontineRejoindre(conteneur) {
     });
 
     if (error) {
-      alert("Impossible de rejoindre ce cycle, réessayez.");
+      alerter("Impossible de rejoindre ce cycle, réessayez.");
       return;
     }
 
@@ -249,7 +250,7 @@ export async function ecranTontineSuivi(conteneur) {
 
   conteneur.querySelectorAll("[data-supprimer-versement-tontine]").forEach((bouton) => {
     bouton.addEventListener("click", async () => {
-      if (!window.confirm("Supprimer ce versement en attente ?")) return;
+      if (!await confirmer("Supprimer ce versement en attente ?")) return;
       await supabase.from("tontine_versements").delete().eq("id", bouton.dataset.supprimerVersementTontine);
       ecranTontineSuivi(conteneur);
     });
@@ -385,4 +386,4 @@ export async function ecranTontineVerser(conteneur) {
     calculerPenalite();
     notifier(`Un versement de tontine a été déclaré (${montantDeclare} FCFA).`);
   });
-    }
+                                                 }
