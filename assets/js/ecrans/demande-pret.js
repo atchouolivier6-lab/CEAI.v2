@@ -10,6 +10,7 @@ import { calculerPenaliteJournaliere, dateDuJour, formaterJour, TAUX_PENALITE_ME
 import { ouvrirFiche } from "../fiche-archive.js";
 import { notifierEquipe } from "../notifier-equipe.js";
 import { confirmer, alerter } from "../dialogues.js";
+import { carteEnAttente, verrouillerBouton, estDoublon, messageDeclare } from "../versement-garde.js";
 
 function formaterDate(dateIso) {
   return new Date(dateIso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
@@ -180,12 +181,20 @@ export async function ecranDemandePret(conteneur) {
       formulaire.addEventListener("submit", async (evenement) => {
         evenement.preventDefault();
         const donnees = new FormData(evenement.target);
+        const bouton = formulaire.querySelector('button[type="submit"]');
+        if (bouton.disabled) return; // un seul envoi, même si on touche le bouton plusieurs fois
+        const deverrouiller = verrouillerBouton(bouton, "Envoi…");
         const { error } = await supabase.from("prets_remboursements").insert({
           demande_id: formulaire.dataset.formulaireRemb,
           membre_id: moiId,
           montant: Number(donnees.get("montant")),
           date_remboursement: donnees.get("date_remboursement"),
         });
+        deverrouiller();
+        if (estDoublon(error)) {
+          rendreMesDemandes(); // un remboursement est déjà en attente : l'écran se met à jour
+          return;
+        }
         if (error) {
           alerter("Erreur : " + error.message);
           return;
@@ -194,6 +203,7 @@ export async function ecranDemandePret(conteneur) {
         const { data: moi } = await supabase.from("profils").select("nom").eq("id", moiId).single();
         notifierEquipe(`${moi?.nom || "Un membre"} a déclaré un remboursement de ${Number(donnees.get("montant")).toLocaleString("fr-FR")} FCFA, à valider.`, moiId);
         rendreMesDemandes();
+        messageDeclare({ montant: `${Number(donnees.get("montant")).toLocaleString("fr-FR")} FCFA`, nature: "remboursement" });
       });
     });
   }
@@ -202,6 +212,7 @@ export async function ecranDemandePret(conteneur) {
     const estActif = d.statut === "acceptee" && !d.solde;
     const peutSupprimer = d.statut === "en_attente" || d.statut === "refusee";
     const mesRemb = tousLesRemboursements.filter((r) => r.demande_id === d.id);
+    const rembEnAttente = mesRemb.find((r) => r.statut === "en_attente"); // un seul remboursement en attente à la fois
     const rembValide = mesRemb.filter((r) => r.statut === "valide").reduce((s, r) => s + Number(r.montant), 0);
     const calcul = estActif
       ? calculerPenaliteJournaliere(d.montant, d.date_octroi)
@@ -249,13 +260,23 @@ export async function ecranDemandePret(conteneur) {
               : ""
           }
 
-          <form data-formulaire-remb="${d.id}" style="display:flex; gap:8px; margin-top:12px">
+          ${
+            rembEnAttente
+              ? `<div style="margin-top:12px; padding:12px; border:1px solid var(--or-texte); border-radius:var(--rayon-petit)">
+                   <p style="margin:0; font-weight:500; font-size:14px">Remboursement en attente de validation</p>
+                   <p style="margin:6px 0 0; font-size:13px; line-height:1.5; color:var(--texte-secondaire)">
+                     Vous avez déclaré ${Number(rembEnAttente.montant).toLocaleString("fr-FR")} FCFA le ${formaterDate(rembEnAttente.date_remboursement)}.
+                     Un agent doit le valider avant que vous puissiez en déclarer un autre.
+                   </p>
+                 </div>`
+              : `<form data-formulaire-remb="${d.id}" style="display:flex; gap:8px; margin-top:12px">
             <input type="number" name="montant" min="1" placeholder="Montant" required
                    style="flex:1; background:var(--fond); border:1px solid var(--bordure); border-radius:var(--rayon-petit); padding:9px 10px; color:var(--texte); font-size:13px" />
             <input type="date" name="date_remboursement" required value="${dateDuJour()}"
                    style="background:var(--fond); border:1px solid var(--bordure); border-radius:var(--rayon-petit); padding:9px 10px; color:var(--texte); font-size:13px" />
             <button type="submit" class="bouton bouton-or" style="padding:8px 14px; font-size:13px">Déclarer</button>
-          </form>
+          </form>`
+          }
 
           ${
             mesRemb.length
@@ -282,4 +303,4 @@ export async function ecranDemandePret(conteneur) {
   }
 
   rendreFormulaire();
-      }
+}
