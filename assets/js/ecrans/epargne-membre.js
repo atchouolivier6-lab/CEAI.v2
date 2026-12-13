@@ -26,6 +26,7 @@ import {
 } from "./epargne-commun.js";
 import { ouvrirFiche } from "../fiche-archive.js";
 import { confirmer, alerter } from "../dialogues.js";
+import { carteEnAttente, verrouillerBouton, estDoublon, messageDeclare } from "../versement-garde.js";
 
 const STYLE_SELECT = `background:var(--fond); border:1px solid var(--bordure); border-radius:var(--rayon-petit);
   padding:11px 12px; color:var(--texte); font-family:inherit; font-size:15px`;
@@ -394,7 +395,7 @@ export async function ecranEpargneOuvrir(conteneur) {
 export async function ecranEpargneVerser(conteneur) {
   conteneur.innerHTML = `<h2 class="titre-section">Faire un versement</h2><hr class="trait-or" /><p class="chargement">Chargement…</p>`;
 
-  const { moiId, comptes } = await chargerMesDonnees();
+  const { moiId, comptes, versements } = await chargerMesDonnees();
   const comptesActifs = comptes.filter((c) => c.statut === "actif");
 
   if (!comptesActifs.length) {
@@ -413,9 +414,13 @@ export async function ecranEpargneVerser(conteneur) {
   const compteInitial = comptesActifs.find((c) => c.id === comptePreselectionne) || comptesActifs[0];
   comptePreselectionne = null;
 
+  // Versements déjà déclarés et en attente de validation (un seul à la fois par compte)
+  const attenteParCompte = new Map(versements.filter((v) => v.statut === "en_attente").map((v) => [v.compte_id, v]));
+
   conteneur.innerHTML = `
     <h2 class="titre-section">Faire un versement</h2>
     <hr class="trait-or" />
+    <div id="zone-attente-epargne"></div>
     <form id="formulaire-versement-epargne" class="carte" style="display:flex; flex-direction:column; gap:16px">
       <p style="margin:0; font-size:13px; color:var(--texte-secondaire)">
         Effectuez d'abord votre paiement, puis déclarez-le ici avec sa référence. Le comptable le validera, et le montant sera ajouté à votre compte.
@@ -454,29 +459,58 @@ export async function ecranEpargneVerser(conteneur) {
       <button type="submit" class="bouton bouton-or">Déclarer le versement</button>
     </form>
   `;
- 
+
   const selectCompte = document.getElementById("select-compte-epargne");
   if (selectCompte) {
     selectCompte.addEventListener("change", () => {
       document.getElementById("champ-montant-epargne").value = selectCompte.selectedOptions[0].dataset.base;
     });
   }
- 
-  document.getElementById("formulaire-versement-epargne").addEventListener("submit", async (evenement) => {
+
+  const formulaire = document.getElementById("formulaire-versement-epargne");
+  const zoneAttente = document.getElementById("zone-attente-epargne");
+
+  // Si un versement attend déjà sa validation pour ce compte : on affiche cette carte à la place du formulaire
+  function appliquerGarde() {
+    const id = formulaire.elements.compte_id.value;
+    const attente = attenteParCompte.get(id);
+    const compte = comptesActifs.find((c) => c.id === id);
+    zoneAttente.innerHTML = attente
+      ? carteEnAttente({
+          montant: formaterFCFA(attente.montant),
+          date: formaterDate(attente.date_versement),
+          lieu: `votre compte d'épargne ${libelleType(compte?.type_epargne).toLowerCase()}`,
+          qui: "le comptable",
+        })
+      : "";
+    // le style du formulaire fixe display:flex : on le masque explicitement
+    formulaire.hidden = Boolean(attente);
+    formulaire.style.display = attente ? "none" : "flex";
+  }
+  selectCompte?.addEventListener("change", appliquerGarde);
+  appliquerGarde();
+
+  formulaire.addEventListener("submit", async (evenement) => {
     evenement.preventDefault();
     const donnees = new FormData(evenement.target);
     const erreur = document.getElementById("erreur-versement-epargne");
     const succes = document.getElementById("succes-versement-epargne");
     erreur.hidden = true;
     succes.hidden = true;
- 
+
     const montant = Number(donnees.get("montant"));
     if (!Number.isInteger(montant) || montant < MONTANT_MINIMUM) {
       erreur.textContent = `Le montant doit être un nombre entier d'au moins ${MONTANT_MINIMUM} FCFA.`;
       erreur.hidden = false;
       return;
     }
- 
+
+    // Un seul versement en attente à la fois ; et un seul envoi même si on touche le bouton plusieurs fois
+    if (attenteParCompte.has(donnees.get("compte_id"))) return appliquerGarde();
+    const bouton = formulaire.querySelector('button[type="submit"]');
+    if (bouton.disabled) return;
+    const deverrouiller = verrouillerBouton(bouton);
+
     const reference = donnees.get("reference_paiement")?.trim();
     const { error } = await supabase.from("epargne_versements").insert({
       compte_id: donnees.get("compte_id"),
@@ -485,14 +519,23 @@ export async function ecranEpargneVerser(conteneur) {
       date_versement: donnees.get("date_versement"),
       reference_paiement: reference || null,
     });
- 
+
+    deverrouiller();
+    if (estDoublon(error)) {
+      ecranEpargneVerser(conteneur); // un versement est déjà en attente : l'écran se met à jour
+      return;
+    }
     if (error) {
       erreur.textContent = "La déclaration a échoué, réessayez.";
       erreur.hidden = false;
       return;
     }
- 
+
+    const compteDeclare = donnees.get("compte_id");
     evenement.target.reset();
-    succes.hidden = false;
+    attenteParCompte.set(compteDeclare, { montant, date_versement: donnees.get("date_versement") });
+    appliquerGarde();
+    zoneAttente.scrollIntoView({ behavior: "smooth", block: "center" });
+    messageDeclare({ montant: formaterFCFA(montant), qui: "le comptable" });
   });
 }
