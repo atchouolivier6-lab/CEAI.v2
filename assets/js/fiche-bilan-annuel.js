@@ -135,4 +135,4 @@ export function construireFicheBilanAnnuel(donnees, { couleur = "#b8860b", lien 
     reference: referenceDe(annee, b.id),
     lien,
   };
-}
+                                           }
