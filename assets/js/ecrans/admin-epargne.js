@@ -35,6 +35,12 @@ function nomTitulaire(compte) {
   return compte ? `${echapper(compte.titulaire_prenom)} ${echapper(compte.titulaire_nom)}` : "—";
 }
 
+function etiquetteEssai(compte) {
+  return compte && compte.essai
+    ? ` <span style="font-size:10px; font-weight:600; letter-spacing:.5px; padding:2px 6px; border-radius:6px; background:var(--fond-carte-claire); color:var(--or-texte)">ESSAI</span>`
+    : "";
+}
+
 function descriptionCompte(compte) {
   return compte ? `Épargne ${libelleType(compte.type_epargne).toLowerCase()} · base ${formaterFCFA(compte.montant_base)}` : "";
 }
@@ -65,11 +71,13 @@ async function rafraichir(conteneur) {
   const retraitsFaits = listeRetraits.filter((r) => r.statut === "valide");
   const versementsEnAttente = listeVersements.filter((v) => v.statut === "en_attente");
 
+  // Les comptes marqués "essai" ne comptent pas dans les totaux
   const totalDetenu = listeComptes
-    .filter((c) => c.statut !== "retire")
+    .filter((c) => c.statut !== "retire" && !c.essai)
     .reduce((somme, c) => somme + totalValide(listeVersements, c.id), 0);
-  const beneficeEncaisse = retraitsFaits.reduce((somme, r) => somme + Number(r.part_benefice), 0);
-  const fraisEncaisses = retraitsFaits.reduce((somme, r) => somme + Number(r.part_frais), 0);
+  const retraitsReels = retraitsFaits.filter((r) => !(compteParId[r.compte_id] || {}).essai);
+  const beneficeEncaisse = retraitsReels.reduce((somme, r) => somme + Number(r.part_benefice), 0);
+  const fraisEncaisses = retraitsReels.reduce((somme, r) => somme + Number(r.part_frais), 0);
 
   const blocRetraits = retraitsEnAttente.length
     ? retraitsEnAttente
@@ -122,10 +130,15 @@ async function rafraichir(conteneur) {
           return `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--bordure)">
         <div>
-          <p style="margin:0; font-size:14px">${nomTitulaire(c)}</p>
+          <p style="margin:0; font-size:14px">${nomTitulaire(c)}${etiquetteEssai(c)}</p>
           <p style="margin:2px 0 0; font-size:12px; color:var(--texte-secondaire)">
             ${descriptionCompte(c)} · ${formaterFCFA(total)} sur ${formaterFCFA(calc.seuil)}
           </p>
+          ${
+            role === "admin"
+              ? `<button data-essai="${c.id}" data-essai-valeur="${c.essai ? "non" : "oui"}" class="bouton" style="margin-top:6px; background:var(--fond-carte-claire); color:var(--texte); padding:6px 12px; font-size:12px">${c.essai ? "Remettre comme compte réel" : "Marquer comme essai"}</button>`
+              : ""
+          }
         </div>
         ${badgeStatut(c.statut)}
       </div>`;
@@ -139,7 +152,7 @@ async function rafraichir(conteneur) {
           const compte = compteParId[r.compte_id];
           return `
       <div style="padding:8px 0; border-top:1px solid var(--bordure)">
-        <p style="margin:0; font-size:14px">${nomTitulaire(compte)} · ${formaterFCFA(r.montant_membre)} remis</p>
+        <p style="margin:0; font-size:14px">${nomTitulaire(compte)}${etiquetteEssai(compte)} · ${formaterFCFA(r.montant_membre)} remis</p>
         <p style="margin:2px 0 0; font-size:12px; color:var(--texte-secondaire)">
           ${formaterDate(r.traite_le)} · bénéfice ${formaterFCFA(r.part_benefice)} · frais de réseau ${formaterFCFA(r.part_frais)}
         </p>
@@ -192,6 +205,20 @@ async function rafraichir(conteneur) {
     zone.hidden = !zone.hidden;
   });
 
+  // Admin seul : marquer un compte comme essai (ou le remettre comme réel). Rien n'est supprimé.
+  conteneur.querySelectorAll("[data-essai]").forEach((bouton) => {
+    bouton.addEventListener("click", async () => {
+      const versEssai = bouton.dataset.essaiValeur === "oui";
+      const message = versEssai
+        ? "Marquer ce compte comme essai ?\n\nIl ne comptera plus dans les totaux ni dans le bilan annuel. Rien n'est supprimé : tu pourras le remettre comme compte réel."
+        : "Remettre ce compte comme compte réel ?\n\nIl comptera de nouveau dans les totaux et dans le bilan annuel.";
+      if (!(await confirmer(message))) return;
+      const { error } = await supabase.rpc("marquer_essai", { p_type: "epargne", p_id: bouton.dataset.essai, p_essai: versEssai });
+      if (error) alerter(error.message);
+      rafraichir(conteneur);
+    });
+  });
+
   conteneur.querySelectorAll("[data-fiche-retrait]").forEach((bouton) => {
     bouton.addEventListener("click", () => {
       ouvrirFiche(conteneur, {
@@ -238,4 +265,4 @@ async function rafraichir(conteneur) {
       }
     });
   });
-    }
+}
