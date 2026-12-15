@@ -70,7 +70,7 @@ export function construireFicheBilanAnnuel(donnees, { couleur = "#b8860b", lien 
     { rubrique: "Tontine : montants reçus par les bénéficiaires", montant: fcfa(ton.montant_recu), detail: "" },
     { rubrique: "Prêts : total accordé", montant: fcfa(pre.total_octroye), detail: `${entier(pre.nb_octroyes)} prêt(s) accordé(s) sur ${entier(pre.nb_demandes)} demande(s).` },
     { rubrique: "Prêts : total remboursé", montant: fcfa(pre.total_rembourse), detail: `Dont pénalités encaissées : ${fcfa(pre.penalites)}.` },
-    { rubrique: "Épargne : total épargné", montant: fcfa(epa.total_epargne), detail: `${entier(epa.comptes_actifs)} compte(s) actif(s).` },
+    { rubrique: "Épargne : versements de l'année", montant: fcfa(epa.total_epargne), detail: `${entier(epa.comptes_actifs)} compte(s) actif(s).` },
     { rubrique: "Épargne : retraits effectués", montant: fcfa(epa.total_retraits), detail: `${entier(epa.nb_retraits)} retrait(s).` },
   ];
   if (b.mot_final) lignesBilan.push({ rubrique: "Mot de conclusion", montant: "", detail: b.mot_final });
