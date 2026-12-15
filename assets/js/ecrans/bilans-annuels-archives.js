@@ -89,7 +89,6 @@ export async function ecranBilansAnnuelsArchives(conteneur) {
            <label style="font-size:13px">à <select id="bilan-mois-fin" style="${styleChamp}">${optionsMois(moisCourant)}</select></label>
          </div>
          <button id="bilan-generer" class="bouton" style="margin-top:10px">Générer le bilan</button>
-         <p style="margin:8px 0 0; font-size:12px; color:var(--texte-secondaire)">Seuls les mois choisis sont comptés dans le bilan. Il est créé en brouillon : seuls l'administrateur et le comptable le voient, jusqu'à sa publication.</p>
        </div>`
     : "";
 
@@ -193,4 +192,4 @@ export async function ecranBilansAnnuelsArchives(conteneur) {
       recharger();
     }
   });
-}
+        }
