@@ -58,7 +58,16 @@ export function construireFicheBilanAnnuel(donnees, { couleur = "#b8860b", lien 
   const ton = donnees.tontine || {};
   const epa = donnees.epargne || {};
   const pre = donnees.prets || {};
-  const mois = moisComplets(donnees.mensuel);
+  const moisDebut = Number(donnees.mois_debut) || 1;
+  const moisFin = Number(donnees.mois_fin) || 12;
+  // Seuls les mois de la période choisie apparaissent dans le tableau
+  const mois = moisComplets(donnees.mensuel).slice(moisDebut - 1, moisFin);
+  const periode =
+    moisDebut === 1 && moisFin === 12
+      ? `Année complète ${annee}`
+      : moisDebut === moisFin
+        ? `${MOIS_LONGS[moisDebut - 1]} ${annee}`
+        : `${MOIS_LONGS[moisDebut - 1]} à ${MOIS_LONGS[moisFin - 1]} ${annee}`;
 
   const totalCollecte = nombre(cot.collecte) + nombre(ton.collecte) + nombre(epa.total_epargne) + nombre(pre.total_rembourse);
   const publie = b.statut === "publie";
@@ -82,11 +91,11 @@ export function construireFicheBilanAnnuel(donnees, { couleur = "#b8860b", lien 
     etiquetteType: "ASSOCIATION",
     nom: `Bilan ${annee}`,
     annee: String(annee),
-    sousTitre: `Association CEAI · du 1 janv. au 31 déc. ${annee}`,
+    sousTitre: `Association CEAI · Période : ${periode}`,
     couleur,
     identite: [
       [
-        { label: "Bilan", valeur: `Année ${annee}`, poids: 2 },
+        { label: "Période", valeur: periode, poids: 2 },
         { label: "Statut", valeur: publie ? "Publié" : "Brouillon" },
         { label: "Membres actifs", valeur: entier(donnees.membres_actifs) },
       ],
@@ -135,4 +144,4 @@ export function construireFicheBilanAnnuel(donnees, { couleur = "#b8860b", lien 
     reference: referenceDe(annee, b.id),
     lien,
   };
-                                           }
+        }
