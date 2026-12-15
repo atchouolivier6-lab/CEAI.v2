@@ -8,6 +8,8 @@ import { genererQr } from "./qr-simple.js";
 import { chargerDonneesCotisation, chargerDonneesTontine } from "./fiche-chargement.js";
 import { chargerDonneesPret, construireFichePretOctroi, construireFichePretSolde } from "./fiche-pret.js";
 import { chargerDonneesRetrait, construireFicheRetrait } from "./fiche-epargne.js";
+import { chargerDonneesBilanAnnuel } from "./fiche-bilan-chargement.js";
+import { construireFicheBilanAnnuel } from "./fiche-bilan-annuel.js";
 import { alerter } from "./dialogues.js";
 
 // type de fiche -> [chargement des données, construction de la fiche]
@@ -17,6 +19,7 @@ const TYPES = {
   "pret-octroi": [chargerDonneesPret, construireFichePretOctroi],
   "pret-solde": [chargerDonneesPret, construireFichePretSolde],
   "epargne-retrait": [chargerDonneesRetrait, construireFicheRetrait],
+  "bilan-annuel": [chargerDonneesBilanAnnuel, construireFicheBilanAnnuel],
 };
 
 const URL_PDF_LIB = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
