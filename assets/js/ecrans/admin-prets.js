@@ -25,6 +25,12 @@ function badgeStatut(statut) {
   return `<span style="font-size:11px; color:${couleurs[statut]}; border:1px solid currentColor; padding:2px 8px; border-radius:999px">${libelles[statut]}</span>`;
 }
 
+function etiquetteEssai(element) {
+  return element && element.essai
+    ? ` <span style="font-size:10px; font-weight:600; letter-spacing:.5px; padding:2px 6px; border-radius:6px; background:var(--fond-carte-claire); color:var(--or-texte)">ESSAI</span>`
+    : "";
+}
+
 async function obtenirRole() {
   const moiId = await idProfilCourant();
   const { data } = await supabase.from("profils").select("role").eq("id", moiId).single();
@@ -92,7 +98,7 @@ export async function ecranAdminPrets(conteneur, ongletInitial = "demandes") {
 
     const { data: demandes, error } = await supabase
       .from("prets_demandes")
-      .select("id, membre_id, montant, motif, duree_souhaitee, statut, reponse_admin, cree_le, date_pret, solde, profils!prets_demandes_membre_id_fkey(nom)")
+      .select("id, membre_id, montant, motif, duree_souhaitee, statut, reponse_admin, cree_le, date_pret, solde, essai, profils!prets_demandes_membre_id_fkey(nom)")
       .order("cree_le", { ascending: false });
 
     if (error) {
@@ -142,6 +148,20 @@ export async function ecranAdminPrets(conteneur, ongletInitial = "demandes") {
       });
     });
 
+    // Admin seul : marquer une demande comme essai (ou la remettre comme réelle). Rien n'est supprimé.
+    zoneOnglet.querySelectorAll("[data-essai]").forEach((bouton) => {
+      bouton.addEventListener("click", async () => {
+        const versEssai = bouton.dataset.essaiValeur === "oui";
+        const message = versEssai
+          ? "Marquer ce prêt comme essai ?\n\nIl ne comptera plus dans le bilan annuel. Rien n'est supprimé : tu pourras le remettre comme prêt réel."
+          : "Remettre ce prêt comme prêt réel ?\n\nIl comptera de nouveau dans le bilan annuel.";
+        if (!(await confirmer(message))) return;
+        const { error: erreurEssai } = await supabase.rpc("marquer_essai", { p_type: "pret", p_id: bouton.dataset.essai, p_essai: versEssai });
+        if (erreurEssai) alerter(erreurEssai.message);
+        rendreDemandes();
+      });
+    });
+
     zoneOnglet.querySelectorAll("[data-supprimer-demande-admin]").forEach((bouton) => {
       bouton.addEventListener("click", async () => {
         if (!await confirmer("Supprimer définitivement cette demande refusée ? Cette action est irréversible.")) return;
@@ -157,7 +177,7 @@ export async function ecranAdminPrets(conteneur, ongletInitial = "demandes") {
       <div class="carte">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px">
           <div>
-            <p style="margin:0; font-weight:500">${d.profils?.nom || "—"}</p>
+            <p style="margin:0; font-weight:500">${d.profils?.nom || "—"}${etiquetteEssai(d)}</p>
             <p style="margin:2px 0 0; font-size:12px; color:var(--texte-secondaire)">${formaterDate(d.cree_le)}</p>
           </div>
           <div style="display:flex; align-items:center; gap:8px">
@@ -190,6 +210,11 @@ export async function ecranAdminPrets(conteneur, ongletInitial = "demandes") {
               : ""
         }
         ${d.statut === "acceptee" ? boutonsFiches(d.id, d.solde) : ""}
+        ${
+          estAdmin
+            ? `<button data-essai="${d.id}" data-essai-valeur="${d.essai ? "non" : "oui"}" class="bouton" style="margin-top:10px; background:var(--fond-carte-claire); color:var(--texte); padding:6px 10px; font-size:12px">${d.essai ? "Remettre comme prêt réel" : "Marquer comme essai"}</button>`
+            : ""
+        }
       </div>
     `;
   }
@@ -199,7 +224,7 @@ export async function ecranAdminPrets(conteneur, ongletInitial = "demandes") {
 
     const { data: prets, error } = await supabase
       .from("prets_demandes")
-      .select("id, membre_id, montant, date_octroi, profils!prets_demandes_membre_id_fkey(nom)")
+      .select("id, membre_id, montant, date_octroi, essai, profils!prets_demandes_membre_id_fkey(nom)")
       .eq("statut", "acceptee")
       .eq("solde", false)
       .order("date_octroi");
@@ -232,7 +257,7 @@ export async function ecranAdminPrets(conteneur, ongletInitial = "demandes") {
         <div class="carte">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px">
             <div>
-              <p style="margin:0; font-weight:500">${pret.profils?.nom || "—"}</p>
+              <p style="margin:0; font-weight:500">${pret.profils?.nom || "—"}${etiquetteEssai(pret)}</p>
               <p style="margin:2px 0 0; font-size:12px; color:var(--texte-secondaire)">Octroyé le ${formaterJour(pret.date_octroi)}</p>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end">
@@ -327,7 +352,7 @@ export async function ecranAdminPrets(conteneur, ongletInitial = "demandes") {
 
     const { data: prets, error } = await supabase
       .from("prets_demandes")
-      .select("id, montant, date_octroi, profils!prets_demandes_membre_id_fkey(nom)")
+      .select("id, montant, date_octroi, essai, profils!prets_demandes_membre_id_fkey(nom)")
       .eq("statut", "acceptee")
       .eq("solde", true)
       .order("date_octroi", { ascending: false });
@@ -346,7 +371,7 @@ export async function ecranAdminPrets(conteneur, ongletInitial = "demandes") {
       .map(
         (p) => `
       <div class="carte">
-        <p style="margin:0; font-weight:500">${p.profils?.nom || "—"}</p>
+        <p style="margin:0; font-weight:500">${p.profils?.nom || "—"}${etiquetteEssai(p)}</p>
         <p style="margin:2px 0 0; font-size:12px; color:var(--texte-secondaire)">Octroyé le ${formaterJour(p.date_octroi)}</p>
         <p style="margin:10px 0 0; font-family:var(--police-titre); font-size:20px">${Number(p.montant).toLocaleString("fr-FR")} FCFA</p>
         ${boutonsFiches(p.id, true)}
