@@ -14,6 +14,7 @@ import { ecranCotisationAdherer, ecranCotisationSuivi, ecranCotisationVerser } f
 import { ecranCotisationArchives } from "./ecrans/cotisation-archives.js";
 import { ecranTontineRejoindre, ecranTontineSuivi, ecranTontineVerser } from "./ecrans/tontine-membre.js";
 import { ecranTontineArchives } from "./ecrans/tontine-archives.js";
+import { ecranBilansAnnuelsArchives } from "./ecrans/bilans-annuels-archives.js";
 import { ecranEpargneComptes, ecranEpargneOuvrir, ecranEpargneVerser } from "./ecrans/epargne-membre.js";
 import { ecranAccueil } from "./ecrans/accueil.js";
 import { ecranAPropos } from "./ecrans/a-propos.js";
@@ -44,6 +45,7 @@ const routes = {
   "tontine/suivi": ecranTontineSuivi,
   "tontine/verser": ecranTontineVerser,
   "tontine/archives": ecranTontineArchives,
+  "bilans-annuels": ecranBilansAnnuelsArchives,
   "epargne/comptes": ecranEpargneComptes,
   "epargne/ouvrir": ecranEpargneOuvrir,
   "epargne/verser": ecranEpargneVerser,
@@ -140,4 +142,4 @@ export function initialiserRouteur() {
 
   if (!window.location.hash) history.replaceState(null, "", "#accueil");
   afficher(routeDepuisUrl());
-  }
+      }
