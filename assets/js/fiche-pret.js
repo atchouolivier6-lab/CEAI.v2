@@ -183,14 +183,13 @@ export function construireFichePretSolde(donnees, { lien = "", edite = dateJourC
         { titre: "RESTE DÛ", poids: 95, align: "right" },
       ],
       lignes,
-      total: ["", "Total remboursé :", fcfa(totalRembourse), "", ""],
+      total: ["", "Total payé par tranche :", fcfa(totalRembourse), "", ""],
     },
     synthese: [
       { label: "Montant du prêt", valeur: fcfa(d.montant) },
       { label: "Pénalité de retard", valeur: penalite == null ? "—" : fcfa(penalite) },
-      { label: "Total à rembourser", valeur: totalDu == null ? "—" : fcfa(totalDu) },
-      { label: "Total remboursé", valeur: fcfa(totalRembourse) },
-      { label: "Solde restant", valeur: reste == null ? "—" : fcfa(reste) },
+      { label: "Total payé par tranche", valeur: fcfa(totalRembourse) },
+      { label: "Total soldé", valeur: totalDu == null ? "—" : fcfa(totalDu) },
     ],
     bilan: {
       titre: "Bilan du prêt",
@@ -204,9 +203,9 @@ export function construireFichePretSolde(donnees, { lien = "", edite = dateJourC
               ? "Montant non enregistré pour ce prêt (soldé avant la mise en place de cette fiche)."
               : `Arrêtées au ${jour(dateSolde)} (${TAUX}, comptées jour par jour).`,
         },
-        { rubrique: "Total remboursé", montant: fcfa(totalRembourse), detail: `${rem.length} remboursement${rem.length > 1 ? "s" : ""} validé${rem.length > 1 ? "s" : ""} par l'équipe.` },
+        { rubrique: "Total payé par tranche", montant: fcfa(totalRembourse), detail: `${rem.length} remboursement${rem.length > 1 ? "s" : ""} validé${rem.length > 1 ? "s" : ""} par l'équipe.` },
       ],
-      pied: { rubrique: "Solde restant", montant: reste == null ? "—" : fcfa(reste), detail: detailSolde },
+      pied: { rubrique: "Total soldé", montant: totalDu == null ? "—" : fcfa(totalDu), detail: detailSolde },
     },
     mention: "Merci pour la confiance !",
     etabliPar: signature(donnees.confirmeur, "Remboursement confirmé par", jour(dateSolde)),
@@ -214,4 +213,4 @@ export function construireFichePretSolde(donnees, { lien = "", edite = dateJourC
     reference: referenceDe("REM", annee, d.id),
     lien,
   };
-                        }
+    }
