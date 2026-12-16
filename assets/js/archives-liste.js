@@ -15,6 +15,24 @@ function formaterDate(dateIso) {
   return dateIso ? new Date(dateIso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—";
 }
 
+// Formulaire de correction du bilan d'une session clôturée (admin seul)
+function formulaireCorrection(e, bilan) {
+  const b = bilan || {};
+  const style = "width:100%; box-sizing:border-box; padding:10px 12px; font-size:14px; border-radius:8px; border:1px solid var(--bordure); background:var(--fond-carte); color:var(--texte)";
+  const bloc = (cle, titre, montant, description) => `
+    <p style="margin:12px 0 4px; font-weight:500; font-size:13px">${titre}</p>
+    <input data-champ="${cle}_montant" type="number" inputmode="numeric" min="0" step="1" value="${Number(montant) || 0}" aria-label="${titre} : montant en FCFA" style="${style}" />
+    <textarea data-champ="${cle}_description" rows="2" placeholder="Détail (facultatif)" aria-label="${titre} : détail" style="${style}; margin-top:6px">${echapper(description || "")}</textarea>`;
+  return `<div class="carte" style="margin-top:12px; background:var(--fond-carte-claire)">
+    <p style="margin:0; font-weight:500">Corriger le bilan de la session</p>
+    <p style="margin:2px 0 0; font-size:12px; color:var(--texte-secondaire)">La session reste clôturée : seuls les montants et les détails du bilan changent.</p>
+    ${bloc("depenses", "Dépenses effectuées", b.depenses_montant, b.depenses_description)}
+    ${bloc("remboursements", "Remboursements de prêts effectués avec cette cotisation", b.remboursements_montant, b.remboursements_description)}
+    ${bloc("realisations", "Réalisations faites avec cette cotisation", b.realisations_montant, b.realisations_description)}
+    <button class="bouton" data-enregistrer-correction="${e.id}" style="margin-top:12px">Enregistrer la correction</button>
+  </div>`;
+}
+
 async function moiEtRole() {
   const moiId = await idProfilCourant();
   const { data } = await supabase.from("profils").select("role").eq("id", moiId).single();
@@ -98,7 +116,9 @@ export async function afficherArchives(conteneur, cfg) {
           <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px">
             <button class="bouton" data-fiche="${e.id}">Voir la fiche</button>
             <button class="bouton" data-pdf="${e.id}" style="background:var(--fond-carte-claire); color:var(--texte)">Télécharger le PDF</button>
+            ${estAdmin && cfg.corrigerBilan ? `<button class="bouton" data-corriger="${e.id}" style="background:var(--fond-carte-claire); color:var(--texte)">Corriger le bilan</button>` : ""}
           </div>
+          <div data-zone-correction="${e.id}" hidden></div>
         </div>`;
       })
       .join("");
@@ -117,6 +137,40 @@ export async function afficherArchives(conteneur, cfg) {
       ouvrirFiche(conteneur, { type: cfg.type, id: e.id, nom: e.nom, retour: () => afficherArchives(conteneur, cfg) });
     } else if (bouton.dataset.pdf) {
       await avecAttente(bouton, async () => telechargerPdf(await preparerFiche(cfg.type, bouton.dataset.pdf)));
+    } else if (bouton.dataset.corriger) {
+      const zone = liste.querySelector(`[data-zone-correction="${bouton.dataset.corriger}"]`);
+      if (!zone.hidden) {
+        zone.hidden = true;
+        return;
+      }
+      zone.innerHTML = `<p class="chargement">Chargement…</p>`;
+      zone.hidden = false;
+      const { data: bilan } = await supabase.from("cotisation_bilans").select("*").eq("session_id", bouton.dataset.corriger).maybeSingle();
+      zone.innerHTML = formulaireCorrection(trouve(bouton.dataset.corriger), bilan);
+    } else if (bouton.dataset.enregistrerCorrection) {
+      const id = bouton.dataset.enregistrerCorrection;
+      const e = trouve(id);
+      const zone = liste.querySelector(`[data-zone-correction="${id}"]`);
+      const valeur = (cle) => zone.querySelector(`[data-champ="${cle}"]`).value;
+      const montant = (cle) => Math.max(0, Number(valeur(cle)) || 0);
+      if (!await confirmer(`Enregistrer la correction du bilan de "${e.nom}" ? La session reste clôturée.`)) return;
+      bouton.disabled = true;
+      const { error: erreurCorrection } = await supabase.rpc("corriger_bilan_cotisation", {
+        p_session: id,
+        p_depenses_montant: montant("depenses_montant"),
+        p_depenses_description: valeur("depenses_description"),
+        p_remboursements_montant: montant("remboursements_montant"),
+        p_remboursements_description: valeur("remboursements_description"),
+        p_realisations_montant: montant("realisations_montant"),
+        p_realisations_description: valeur("realisations_description"),
+      });
+      bouton.disabled = false;
+      if (erreurCorrection) {
+        alerter("Erreur : " + erreurCorrection.message);
+        return;
+      }
+      alerter("Le bilan a été corrigé.");
+      afficherArchives(conteneur, cfg);
     } else if (bouton.dataset.supprimer) {
       const e = trouve(bouton.dataset.supprimer);
       if (!await confirmer(`Supprimer définitivement ${cfg.article} "${e.nom}" des archives ? Cette action est irréversible.`)) return;
@@ -128,4 +182,4 @@ export async function afficherArchives(conteneur, cfg) {
       afficherArchives(conteneur, cfg);
     }
   });
-    }
+      }
