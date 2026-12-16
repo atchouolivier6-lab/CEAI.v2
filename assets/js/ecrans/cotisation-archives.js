@@ -20,5 +20,6 @@ export function ecranCotisationArchives(conteneur) {
     libelleDebut: "Ouverte le",
     libelleFin: "Clôturée le",
     article: "la session",
+    corrigerBilan: true, // l'admin peut corriger le bilan d'une session clôturée
   });
 }
