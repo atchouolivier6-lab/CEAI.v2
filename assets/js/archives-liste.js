@@ -19,16 +19,17 @@ function formaterDate(dateIso) {
 function formulaireCorrection(e, bilan) {
   const b = bilan || {};
   const style = "width:100%; box-sizing:border-box; padding:10px 12px; font-size:14px; border-radius:8px; border:1px solid var(--bordure); background:var(--fond-carte); color:var(--texte)";
-  const bloc = (cle, titre, montant, description) => `
+  const bloc = (cle, titre, montant, description, aide = "") => `
     <p style="margin:12px 0 4px; font-weight:500; font-size:13px">${titre}</p>
+    ${aide ? `<p style="margin:0 0 6px; font-size:12px; color:var(--texte-secondaire)">${aide}</p>` : ""}
     <input data-champ="${cle}_montant" type="number" inputmode="numeric" min="0" step="1" value="${Number(montant) || 0}" aria-label="${titre} : montant en FCFA" style="${style}" />
     <textarea data-champ="${cle}_description" rows="2" placeholder="Détail (facultatif)" aria-label="${titre} : détail" style="${style}; margin-top:6px">${echapper(description || "")}</textarea>`;
   return `<div class="carte" style="margin-top:12px; background:var(--fond-carte-claire)">
     <p style="margin:0; font-weight:500">Corriger le bilan de la session</p>
     <p style="margin:2px 0 0; font-size:12px; color:var(--texte-secondaire)">La session reste clôturée : seuls les montants et les détails du bilan changent.</p>
     ${bloc("depenses", "Dépenses effectuées", b.depenses_montant, b.depenses_description)}
-    ${bloc("remboursements", "Remboursements de prêts effectués avec cette cotisation", b.remboursements_montant, b.remboursements_description)}
     ${bloc("realisations", "Réalisations faites avec cette cotisation", b.realisations_montant, b.realisations_description)}
+    ${bloc("remboursements", "Don / Bénéfice", b.remboursements_montant, b.remboursements_description, "Un don reçu (de qui, comment) ou un bénéfice tiré d'une réalisation.")}
     <button class="bouton" data-enregistrer-correction="${e.id}" style="margin-top:12px">Enregistrer la correction</button>
   </div>`;
 }
@@ -182,4 +183,4 @@ export async function afficherArchives(conteneur, cfg) {
       afficherArchives(conteneur, cfg);
     }
   });
-      }
+                                                  }
