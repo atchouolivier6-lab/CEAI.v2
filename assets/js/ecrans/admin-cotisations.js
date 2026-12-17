@@ -461,19 +461,20 @@ function gabaritFormulaireBilan(sessionId, nomSession, bilan) {
       </div>
  
       <div>
-        <p style="margin:0 0 6px; font-size:13px; font-weight:500">Remboursements de prêts effectués avec cette cotisation</p>
-        <input type="number" name="remboursements_montant" min="0" step="1" placeholder="Montant (FCFA)" value="${bilan?.remboursements_montant || 0}"
-               style="width:100%; background:var(--fond); border:1px solid var(--bordure); border-radius:var(--rayon-petit); padding:9px 10px; color:var(--texte); font-size:13px" />
-                       <textarea name="remboursements_description" rows="2" placeholder="Détail (facultatif)"
-                  style="width:100%; margin-top:6px; background:var(--fond); border:1px solid var(--bordure); border-radius:var(--rayon-petit); padding:9px 10px; color:var(--texte); font-family:inherit; font-size:13px; resize:vertical">${echapper(bilan?.remboursements_description || "")}</textarea>
-      </div>
- 
-      <div>
         <p style="margin:0 0 6px; font-size:13px; font-weight:500">Réalisations faites avec cette cotisation</p>
         <input type="number" name="realisations_montant" min="0" step="1" placeholder="Montant (FCFA)" value="${bilan?.realisations_montant || 0}"
                style="width:100%; background:var(--fond); border:1px solid var(--bordure); border-radius:var(--rayon-petit); padding:9px 10px; color:var(--texte); font-size:13px" />
                <textarea name="realisations_description" rows="2" placeholder="Détail (facultatif)"
                   style="width:100%; margin-top:6px; background:var(--fond); border:1px solid var(--bordure); border-radius:var(--rayon-petit); padding:9px 10px; color:var(--texte); font-family:inherit; font-size:13px; resize:vertical">${echapper(bilan?.realisations_description || "")}</textarea>
+      </div>
+ 
+      <div>
+        <p style="margin:0 0 2px; font-size:13px; font-weight:500">Don / Bénéfice</p>
+        <p style="margin:0 0 6px; font-size:12px; color:var(--texte-secondaire)">Un don reçu (de qui, comment) ou un bénéfice tiré d'une réalisation. Il s'ajoute au solde.</p>
+        <input type="number" name="remboursements_montant" min="0" step="1" placeholder="Montant (FCFA)" value="${bilan?.remboursements_montant || 0}"
+               style="width:100%; background:var(--fond); border:1px solid var(--bordure); border-radius:var(--rayon-petit); padding:9px 10px; color:var(--texte); font-size:13px" />
+                       <textarea name="remboursements_description" rows="2" placeholder="Détail : qui a donné, ou quelle réalisation a rapporté ce bénéfice (facultatif)"
+                  style="width:100%; margin-top:6px; background:var(--fond); border:1px solid var(--bordure); border-radius:var(--rayon-petit); padding:9px 10px; color:var(--texte); font-family:inherit; font-size:13px; resize:vertical">${echapper(bilan?.remboursements_description || "")}</textarea>
       </div>
  
       <p class="erreur-bilan" style="color:var(--danger); font-size:13px; margin:0" hidden></p>
