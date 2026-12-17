@@ -94,17 +94,14 @@ export function construireFicheCotisation(donnees, { couleur = "#13693f", lien =
         titre: "Bilan de la session",
         lignes: [
           { rubrique: "Dépenses effectuées", montant: fcfa(b.depenses_montant), detail: b.depenses_description || "" },
-          {
-            rubrique: "Remboursements de prêts effectués avec cette cotisation",
-            montant: fcfa(b.remboursements_montant),
-            detail: b.remboursements_description || "",
-          },
           { rubrique: "Réalisations faites avec cette cotisation", montant: fcfa(b.realisations_montant), detail: b.realisations_description || "" },
+          // Don / Bénéfice : enregistré dans les colonnes "remboursements_*" de la base
+          { rubrique: "Don / Bénéfice", montant: fcfa(b.remboursements_montant), detail: b.remboursements_description || "" },
         ],
         pied: {
           rubrique: "Solde restant",
-          montant: fcfa(totalCollecte - Number(b.depenses_montant || 0) - Number(b.remboursements_montant || 0) - Number(b.realisations_montant || 0)),
-          detail: "Total collecté, moins les dépenses, les remboursements et les réalisations ci-dessus.",
+          montant: fcfa(totalCollecte - Number(b.depenses_montant || 0) - Number(b.realisations_montant || 0) + Number(b.remboursements_montant || 0)),
+          detail: "Total collecté, moins les dépenses et les réalisations, plus les dons et bénéfices ci-dessus.",
         },
       }
     : bilanAbsent("Bilan de la session", "Le bilan n'a pas été renseigné pour cette session.");
