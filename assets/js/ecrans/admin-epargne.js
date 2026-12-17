@@ -139,6 +139,11 @@ async function rafraichir(conteneur) {
               ? `<button data-essai="${c.id}" data-essai-valeur="${c.essai ? "non" : "oui"}" class="bouton" style="margin-top:6px; background:var(--fond-carte-claire); color:var(--texte); padding:6px 12px; font-size:12px">${c.essai ? "Remettre comme compte réel" : "Marquer comme essai"}</button>`
               : ""
           }
+          ${
+            role === "admin"
+              ? `<button data-reinit-code="${c.membre_id}" class="bouton" style="margin-top:6px; margin-left:6px; background:var(--fond-carte-claire); color:var(--texte); padding:6px 12px; font-size:12px">Réinitialiser le code du membre</button>`
+              : ""
+          }
         </div>
         ${badgeStatut(c.statut)}
       </div>`;
@@ -219,6 +224,19 @@ async function rafraichir(conteneur) {
     });
   });
 
+  // Admin seul : code de sécurité oublié -> on l'efface, le membre en définira un nouveau
+  conteneur.querySelectorAll("[data-reinit-code]").forEach((bouton) => {
+    bouton.addEventListener("click", async () => {
+      if (!(await confirmer("Réinitialiser le code de sécurité de ce membre ?\n\nIl devra en définir un nouveau à sa prochaine visite de l'épargne. Ses comptes et ses montants ne changent pas."))) return;
+      const { error } = await supabase.rpc("epargne_code_reinitialiser", { p_membre: bouton.dataset.reinitCode });
+      if (error) {
+        alerter(error.message);
+        return;
+      }
+      alerter("Code réinitialisé. Le membre en définira un nouveau à sa prochaine visite.");
+    });
+  });
+
   conteneur.querySelectorAll("[data-fiche-retrait]").forEach((bouton) => {
     bouton.addEventListener("click", () => {
       ouvrirFiche(conteneur, {
@@ -265,4 +283,4 @@ async function rafraichir(conteneur) {
       }
     });
   });
-}
+                                              }
