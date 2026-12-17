@@ -49,7 +49,7 @@ function referenceDe(annee, id) {
     bilan:  { id, annee, statut, mot_final, cree_le, publie_le },
     etabli_par: { nom, role },
     mois_debut, mois_fin, membres_actifs,
-    cotisation: { nb_sessions, collecte, penalites, depenses, realisations },
+    cotisation: { nb_sessions, collecte, penalites, depenses, realisations, dons_benefices },
     tontine:    { nb_cycles, collecte, montant_recu },
     epargne:    { comptes_actifs, total_epargne, nb_retraits, total_retraits },
     prets:      { nb_demandes, nb_octroyes, total_octroye, total_rembourse (= payé par tranche),
@@ -76,8 +76,9 @@ export function construireFicheBilanAnnuel(donnees, { couleur = "#b8860b", lien 
         ? `${MOIS_LONGS[moisDebut - 1]} ${annee}`
         : `${MOIS_LONGS[moisDebut - 1]} à ${MOIS_LONGS[moisFin - 1]} ${annee}`;
 
-  // Entrées d'argent : cotisation + tontine + épargne + prêts payés par tranche
-  const totalEntrees = nombre(cot.collecte) + nombre(ton.collecte) + nombre(epa.total_epargne) + nombre(pre.total_rembourse);
+  // Entrées d'argent : cotisation + tontine + épargne + prêts payés par tranche + dons et bénéfices
+  const totalEntrees =
+    nombre(cot.collecte) + nombre(ton.collecte) + nombre(epa.total_epargne) + nombre(pre.total_rembourse) + nombre(cot.dons_benefices);
   const publie = b.statut === "publie";
 
   const lignesBilan = [
@@ -85,7 +86,8 @@ export function construireFicheBilanAnnuel(donnees, { couleur = "#b8860b", lien 
     { rubrique: "Tontine collectée", montant: fcfa(ton.collecte), detail: `${pluriel(ton.nb_cycles, "cycle")} de tontine.` },
     { rubrique: "Épargne versée", montant: fcfa(epa.total_epargne), detail: `${pluriel(epa.comptes_actifs, "compte")} d'épargne actif${accord(epa.comptes_actifs)}.` },
     { rubrique: "Prêts : payé par tranche", montant: fcfa(pre.total_rembourse), detail: "Paiements par tranche validés par l'équipe." },
-    { rubrique: "Total des entrées", montant: fcfa(totalEntrees), detail: "Cotisation, tontine, épargne et paiements par tranche des prêts." },
+    { rubrique: "Dons et bénéfices", montant: fcfa(cot.dons_benefices), detail: "Total des dons reçus et des bénéfices notés dans les bilans de session de la période." },
+    { rubrique: "Total des entrées", montant: fcfa(totalEntrees), detail: "Cotisation, tontine, épargne, paiements par tranche des prêts, dons et bénéfices." },
 
     { rubrique: "Dépenses effectuées", montant: fcfa(cot.depenses), detail: "" },
     { rubrique: "Réalisations", montant: fcfa(cot.realisations), detail: "" },
@@ -170,4 +172,4 @@ export function construireFicheBilanAnnuel(donnees, { couleur = "#b8860b", lien 
     reference: referenceDe(annee, b.id),
     lien,
   };
-                              }
+  }
