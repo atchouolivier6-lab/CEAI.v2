@@ -31,8 +31,15 @@ import { ecranAdminTableauBord, ecranAdminStatistiques } from "./ecrans/admin-st
 import { ecranAdminPublications } from "./ecrans/admin-publications.js";
 import { ecranMesNotes } from "./ecrans/mes-notes.js";
 import { exigerCodeAdmin, installerVerrouAdmin } from "./admin-verrou.js";
+import { exigerCodeEpargne, verrouillerEpargne } from "./epargne-code.js";
 
 const zoneContenu = document.getElementById("zone-contenu");
+
+// Épargne : code de sécurité à 5 chiffres demandé à chaque visite (voir epargne-code.js)
+const gardeEpargne = (ecran) => async (zone) => {
+  if (!(await exigerCodeEpargne(zone))) return;
+  await ecran(zone);
+};
 
 // Table de routage : route -> fonction de rendu
 const routes = {
@@ -46,9 +53,9 @@ const routes = {
   "tontine/verser": ecranTontineVerser,
   "tontine/archives": ecranTontineArchives,
   "bilans-annuels": ecranBilansAnnuelsArchives,
-  "epargne/comptes": ecranEpargneComptes,
-  "epargne/ouvrir": ecranEpargneOuvrir,
-  "epargne/verser": ecranEpargneVerser,
+  "epargne/comptes": gardeEpargne(ecranEpargneComptes),
+  "epargne/ouvrir": gardeEpargne(ecranEpargneOuvrir),
+  "epargne/verser": gardeEpargne(ecranEpargneVerser),
   "publications": ecranPublications,
   "prets": ecranDemandePret,
   "membres/annuaire": ecranAnnuaire,
@@ -81,6 +88,9 @@ async function afficher(route) {
     route = "accueil";
     history.replaceState(null, "", "#accueil");
   }
+
+  // L'épargne se reverrouille dès qu'on la quitte
+  if (!route.startsWith("epargne/")) verrouillerEpargne();
 
   // Espace Administration : code de sécurité exigé. Une fois ouvert, il reste ouvert tant qu'on
   // ne quitte pas l'application (voir admin-verrou.js).
@@ -142,4 +152,4 @@ export function initialiserRouteur() {
 
   if (!window.location.hash) history.replaceState(null, "", "#accueil");
   afficher(routeDepuisUrl());
-      }
+}
